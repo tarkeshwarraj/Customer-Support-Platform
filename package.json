@@ -1,0 +1,22 @@
+{
+  "name": "customer-support",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:push": "supabase db push",
+    "test:db": "supabase test db",
+    "test:e2e": "node scripts/e2e.mjs",
+    "mobile": "pnpm --filter mobile start",
+    "web": "pnpm --filter web dev",
+    "types:generate": "supabase gen types typescript --local > packages/shared/src/database.types.ts"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}
