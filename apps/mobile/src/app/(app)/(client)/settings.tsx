@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -36,9 +36,11 @@ export default function ClientProfileScreen() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
 
-  // Keep the form in sync after a profile refresh (avatar, name, ...).
+  // Fill the form once per account; avatar refreshes must not wipe unsaved edits.
+  const filledForUser = useRef<string | null>(null);
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || filledForUser.current === profile.id) return;
+    filledForUser.current = profile.id;
     setFullName(profile.full_name ?? '');
     setUsername(profile.username ?? '');
     setBio(profile.bio ?? '');
