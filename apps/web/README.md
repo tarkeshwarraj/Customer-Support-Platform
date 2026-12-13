@@ -4,6 +4,7 @@ The website serves every account type from one domain:
 
 | Route | Who | What |
 |---|---|---|
+| `/signup`, `/login` | everyone | Sign in, or self-register as a client |
 | `/chats`, `/chat`, `/dm/[id]` | clients | Support chat and client-to-client direct messages (realtime) |
 | `/people` | clients | Search by name / `@username` / exact email / phone, friend requests, suggestions |
 | `/profile` | clients | Edit profile, upload avatar, change password, sign out |

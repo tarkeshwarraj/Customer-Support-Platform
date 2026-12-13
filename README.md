@@ -95,7 +95,8 @@ Open http://localhost:3000 and sign in. The app routes by role:
 - **client** -> `/chats` (support chat, friends, direct messages, people search, profile)
 - **admin / manager / staff** -> `/inbox` (support conversations + the admin console)
 
-Clients who prefer not to install the mobile app can do everything from the website.
+Clients who prefer not to install the mobile app can do everything from the website,
+including creating their own account at `/signup`.
 
 ### Running the mobile app
 
