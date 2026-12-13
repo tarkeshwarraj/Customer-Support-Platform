@@ -11,7 +11,7 @@ Admin -> Manager -> Staff -> Clients
 | Layer | Technology |
 |---|---|
 | Mobile app (iOS + Android) | Expo / React Native (TypeScript) |
-| Admin web console | Next.js (TypeScript) |
+| Web app (clients + staff) | Next.js (TypeScript) |
 | Database, Auth, Realtime, Storage, Functions | Supabase |
 | Push notifications | Expo Push (FCM + APNs) |
 | Email (later) | Resend / Brevo / SMTP configured in the admin console |
@@ -22,7 +22,7 @@ Admin -> Manager -> Staff -> Clients
 ```
 apps/
   mobile/          Expo app (clients, staff, managers, admin-lite)
-  web/             Next.js admin console
+  web/             Next.js app: client messenger + staff support console
 packages/
   shared/          Shared TypeScript types, permissions, constants
 supabase/
@@ -41,6 +41,8 @@ docs/
 - Admin/manager/staff can broadcast (staff limited to their team's clients).
 - Clients also get a real messenger: they can search other clients, send friend
   requests, and chat one-to-one. That is separate from the support conversation.
+- Every role can use the website: clients get the messenger (support chat + DMs)
+  and staff get the support inbox + admin console, so nobody has to install the app.
 
 ## Getting started
 
@@ -81,14 +83,19 @@ where email = 'you@example.com';
 
 From then on, admins manage roles from the admin console / service role.
 
-### Running the admin console
+### Running the web app
 
 ```bash
 cp apps/web/.env.example apps/web/.env.local   # fill in the Supabase URL + anon key (+ service role for staff invites)
 pnpm --filter web dev
 ```
 
-Open http://localhost:3000 and sign in with a staff/manager/admin account.
+Open http://localhost:3000 and sign in. The app routes by role:
+
+- **client** -> `/chats` (support chat, friends, direct messages, people search, profile)
+- **admin / manager / staff** -> `/inbox` (support conversations + the admin console)
+
+Clients who prefer not to install the mobile app can do everything from the website.
 
 ### Running the mobile app
 
@@ -110,7 +117,7 @@ the admin send a test email. Recommended provider when you get there: Resend or 
 Full runbook: [`docs/deployment.md`](docs/deployment.md).
 
 - **Supabase Cloud** hosts the database, auth, realtime, storage and Edge Functions.
-- **Vercel** hosts the admin web console.
+- **Vercel** hosts the web app (client messenger + staff console).
 - **Expo EAS** builds the mobile binaries (iOS builds from Windows must use EAS cloud builds).
 - **Oracle 1 GB server** is not in the critical path. Use it for nightly `pg_dump` backups
   (`scripts/backup-supabase.sh`) or a tiny worker only.
@@ -121,6 +128,8 @@ Full runbook: [`docs/deployment.md`](docs/deployment.md).
 - [x] Database schema, RLS policies, helper functions and triggers
 - [x] Expo mobile app foundation (auth, client chat, staff inbox, conversation screen, profile, push registration)
 - [x] Client messenger (people search, friend requests, direct messages, avatar upload, password change)
+- [x] Client web messenger (same flows in the browser, no app install required)
+- [x] Staff web inbox (realtime conversation list, claim, reply, close)
 - [x] Next.js admin console (users/teams, broadcasts, SMTP settings, audit log)
 - [x] Push notification Edge Function
 - [x] Broadcast Edge Function

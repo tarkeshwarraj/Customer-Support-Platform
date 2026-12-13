@@ -61,7 +61,7 @@ The repository already contains everything else: migrations, Edge Functions,
 
 ---
 
-## 2. Vercel (admin console)
+## 2. Vercel (web app: client messenger + staff console)
 
 1. Import the repository in Vercel.
 2. Root directory: `apps/web`. Enable "include files outside the root directory"
@@ -71,6 +71,8 @@ The repository already contains everything else: migrations, Edge Functions,
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` (server-only, used to create staff accounts)
 4. Deploy. Add the resulting domain to Supabase Auth redirect URLs.
+   Clients can then sign in on the website and use the messenger without the
+   mobile app; staff land in the support inbox.
 
 ---
 
@@ -167,7 +169,8 @@ backups of the Supabase database.
 
 - [ ] Admin can sign in to the Vercel console.
 - [ ] Client can sign up in the mobile app and is assigned to a manager.
-- [ ] Client message appears in the staff inbox and a push arrives on a device.
+- [ ] Client can sign in on the website and open the support chat / DMs.
+- [ ] Client message appears in the web staff inbox and a push arrives on a device.
 - [ ] Staff can claim and reply; the client receives a push.
 - [ ] Broadcast from admin reaches all clients.
 - [ ] SMTP configured in Settings (and the password moved to Vault).

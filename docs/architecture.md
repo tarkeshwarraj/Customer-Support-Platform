@@ -108,6 +108,38 @@ Security notes:
 - `public_profiles` hides email and phone; email search only matches an exact
   address, and phone search is a digit match.
 
+## Web app (client messenger + staff console)
+
+The Next.js app serves every role from one domain. Login sends the account to its
+home route, and each route-group layout re-checks the role on the server:
+
+| Route | Who | What |
+|---|---|---|
+| `/chats`, `/chat`, `/dm/[id]`, `/people`, `/profile` | client | Support chat, friend requests, direct messages, people search, profile/avatar/password |
+| `/inbox`, `/conversation/[id]` | admin / manager / staff | Realtime conversation list, claim/reply/close support chats |
+| `/dashboard`, `/users`, `/broadcast`, `/settings`, `/audit` | staff-like | Team management and admin console (settings/audit are admin-only) |
+
+How it works:
+
+- Server components handle auth (`@supabase/ssr` cookies) and the admin pages.
+- Interactive chat uses a browser Supabase client that shares the same auth
+  cookies, so realtime subscriptions and writes run as the signed-in user (RLS
+  still enforces permissions).
+- Sending from the web queues the same push notifications as the mobile app.
+- Clients and staff share the support conversation tables; client-to-client DMs
+  use the separate messenger tables, so the team model is unchanged.
+
+Directory map:
+
+```
+apps/mobile          Expo app (all roles, role-based UI)
+apps/web             Next.js app (client messenger + staff support console)
+packages/shared      Types, permissions, constants
+supabase/migrations  Schema, functions, RLS, storage, realtime
+supabase/seed.sql    Local seed
+docs/                This document
+```
+
 ## Email / SMTP
 
 - Admin page "Email Settings" writes SMTP config to `settings` (secret value in
@@ -120,8 +152,7 @@ Security notes:
 | Workload | Runs on |
 |---|---|
 | Postgres, Auth, Realtime, Storage, Edge Functions | Supabase Cloud |
-| Admin web console | Vercel |
-| Mobile builds / OTA updates | Expo EAS (Android can build locally) |
+| Web app (client messenger + staff console) | Vercel || Mobile builds / OTA updates | Expo EAS (Android can build locally) |
 | Push delivery | Expo Push (FCM + APNs) |
 | Email | Resend / Brevo / SMTP (later) |
 | Nightly database backup | Oracle server (optional, `pg_dump` + rclone) |

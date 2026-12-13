@@ -1,5 +1,12 @@
 import { redirect } from 'next/navigation';
+import { getCurrentProfile, homeForRole } from '@/lib/auth';
 
-export default function Home() {
-  redirect('/dashboard');
+export const instant = false;
+
+export default async function Home() {
+  const profile = await getCurrentProfile();
+
+  if (!profile) redirect('/login');
+
+  redirect(homeForRole(profile.role));
 }

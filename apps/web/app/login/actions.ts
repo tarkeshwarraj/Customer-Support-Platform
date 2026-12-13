@@ -14,7 +14,8 @@ export async function signIn(formData: FormData) {
     redirect(`/login?error=${encodeURIComponent(error.message)}`);
   }
 
-  redirect('/dashboard');
+  // `/` picks the right landing page for the account's role.
+  redirect('/');
 }
 
 export async function signOut() {

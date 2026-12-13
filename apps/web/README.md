@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Web app (Next.js)
 
-## Getting Started
+The website serves every account type from one domain:
 
-First, run the development server:
+| Route | Who | What |
+|---|---|---|
+| `/chats`, `/chat`, `/dm/[id]` | clients | Support chat and client-to-client direct messages (realtime) |
+| `/people` | clients | Search by name / `@username` / exact email / phone, friend requests, suggestions |
+| `/profile` | clients | Edit profile, upload avatar, change password, sign out |
+| `/inbox`, `/conversation/[id]` | admin / manager / staff | Support inbox: see, claim, reply to and close conversations |
+| `/dashboard`, `/users`, `/broadcast`, `/settings`, `/audit` | staff-like | Team management and admin console |
+
+`/` redirects each signed-in account to the right home page; unauthenticated
+visitors go to `/login`.
+
+## Development
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # Supabase URL + anon key (+ service role for staff invites)
+pnpm install
+pnpm --filter web dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Environment variables:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-only, used when admins/managers create staff accounts)
 
-## Learn More
+## How chat works
 
-To learn more about Next.js, take a look at the following resources:
+- Server components check the session (`@supabase/ssr` cookies) and protect each
+  route group.
+- Chat screens are client components using a browser Supabase client that shares
+  the same cookies. Writes and realtime subscriptions therefore run as the
+  signed-in user, and Postgres RLS remains the security boundary.
+- Sending a message from the web queues the same push notification as the mobile
+  app for the recipient.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+pnpm --filter web build   # production build
+pnpm --filter web lint    # eslint
+```
