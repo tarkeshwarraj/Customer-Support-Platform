@@ -39,6 +39,8 @@ docs/
 - A client is assigned to a manager (`profiles.manager_id`). Staff can only see clients of **their own manager** - enforced in Postgres Row Level Security, not just UI.
 - Only admin/manager can block clients. Staff cannot.
 - Admin/manager/staff can broadcast (staff limited to their team's clients).
+- Clients also get a real messenger: they can search other clients, send friend
+  requests, and chat one-to-one. That is separate from the support conversation.
 
 ## Getting started
 
@@ -118,6 +120,7 @@ Full runbook: [`docs/deployment.md`](docs/deployment.md).
 - [x] Repository scaffold
 - [x] Database schema, RLS policies, helper functions and triggers
 - [x] Expo mobile app foundation (auth, client chat, staff inbox, conversation screen, profile, push registration)
+- [x] Client messenger (people search, friend requests, direct messages, avatar upload, password change)
 - [x] Next.js admin console (users/teams, broadcasts, SMTP settings, audit log)
 - [x] Push notification Edge Function
 - [x] Broadcast Edge Function

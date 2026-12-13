@@ -62,9 +62,51 @@ Scale path (when there are many managers):
 1. Admin/manager/staff composes a broadcast.
 2. The **broadcast Edge Function** (service role) resolves the audience
    (admin: all clients, manager/staff: their team), creates `broadcasts` +
-   `broadcast_recipients` rows, writes an announcement message per client and
-   pushes notifications in chunks (default 100 per request, retries on failure).
-3. Clients see it in the announcements inbox and as a push.
+   `broadcast_recipients` rows and queues one push per client in chunks
+   (default 100 per request, retries on failure).
+3. Clients receive a push. The `broadcast_recipients` rows are stored for a
+   future in-app announcements screen (not built yet).
+
+## Client messenger (client <-> client)
+
+Support chat stays in `conversations`; direct chats use their own tables so the
+team model is untouched.
+
+| Table / view | Purpose |
+|---|---|
+| `public_profiles` (view) | Safe directory fields: name, username, avatar, bio, role. Never email/phone. |
+| `friend_requests` | One pending request per pair (either direction). |
+| `friendships` | Canonical pair (`user_a < user_b`) created on accept. |
+| `dm_threads` | One thread per friendship; `last_message_at` for ordering. |
+| `dm_messages` | Direct messages with `read_at` for unread counts. |
+
+How it works:
+
+1. **Discovery** - `search_people(query)` matches name, `@username`, exact email
+   or phone digits. `suggested_people()` lists new clients you are not connected
+   to yet, newest first (shown as `NEW` for accounts under 7 days old).
+2. **Friend request** - `send_friend_request()` inserts a pending request and
+   queues a `friend_request` push. The addressee accepts/declines with
+   `respond_friend_request()`, which creates the friendship + DM thread and
+   notifies the requester (`friend_accepted`).
+3. **Chat** - messages insert into `dm_messages` only if the sender is a
+   participant **and** the pair is still friends (RLS). A trigger bumps the
+   thread and queues a `dm_message` push. Realtime delivers it instantly.
+4. **Read state** - `mark_dm_read(thread)` stamps incoming messages; the chat
+   list shows unread badges per thread.
+5. **Profile** - clients edit name, `@username`, bio and phone, upload an avatar
+   (public `avatars` bucket, `avatars/{uid}/{file}`), and change their password
+   (current password re-checked first).
+6. **Push deep links** - tapping a DM/request notification opens the matching
+   chat or the People tab, including cold start.
+
+Security notes:
+
+- Friend requests and DMs are only visible to the two participants.
+- `profiles` row updates stay guarded by `guard_profile_update()`: a client
+  cannot promote themselves, reassign themselves, or block anyone.
+- `public_profiles` hides email and phone; email search only matches an exact
+  address, and phone search is a digit match.
 
 ## Email / SMTP
 

@@ -1,5 +1,4 @@
-import type { MessageRow } from '@cs/shared';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -15,58 +14,80 @@ import { colors } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
+type ChatMessage = {
+  id: string;
+  sender_id: string;
+  body: string | null;
+  created_at: string;
+  type?: string | null;
+};
+
 type ChatRoomProps = {
-  conversationId: string;
+  /** Which table the messages live in. */
+  table: 'messages' | 'dm_messages';
+  /** Foreign key column on that table. */
+  foreignKey: 'conversation_id' | 'thread_id';
+  /** Conversation/thread id. */
+  id: string;
   header: ReactNode;
   disabled?: boolean;
   disabledMessage?: string;
+  /** Optional RPC that marks the thread as read. */
+  markRead?: () => PromiseLike<unknown>;
 };
 
 export function ChatRoom({
-  conversationId,
+  table,
+  foreignKey,
+  id,
   header,
   disabled = false,
   disabledMessage,
+  markRead,
 }: ChatRoomProps) {
   const { session } = useAuth();
   const insets = useSafeAreaInsets();
-  const [messages, setMessages] = useState<MessageRow[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+
+  // Keep the latest callback without re-subscribing on every render.
+  const markReadRef = useRef(markRead);
+  markReadRef.current = markRead;
 
   useEffect(() => {
     let active = true;
 
     const load = async () => {
       const { data } = await supabase
-        .from('messages')
+        .from(table)
         .select('*')
-        .eq('conversation_id', conversationId)
+        .eq(foreignKey, id)
         .order('created_at', { ascending: false })
         .limit(200);
-      if (active && data) setMessages(data as MessageRow[]);
-      await supabase.rpc('mark_conversation_read', { p_conversation: conversationId });
+      if (active && data) setMessages(data as ChatMessage[]);
+      await markReadRef.current?.();
     };
     load();
 
     const channel = supabase
-      .channel(`conversation:${conversationId}`)
+      .channel(`${table}:${id}`)
       .on(
         'postgres_changes',
         {
           event: 'INSERT',
           schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
+          table,
+          filter: `${foreignKey}=eq.${id}`,
         },
         (payload) => {
-          const incoming = payload.new as MessageRow;
+          const incoming = payload.new as ChatMessage;
           setMessages((current) =>
             current.some((message) => message.id === incoming.id)
               ? current
               : [incoming, ...current],
           );
-          supabase.rpc('mark_conversation_read', { p_conversation: conversationId });
+          markReadRef.current?.();
         },
       )
       .subscribe();
@@ -75,18 +96,16 @@ export function ChatRoom({
       active = false;
       supabase.removeChannel(channel);
     };
-  }, [conversationId]);
+  }, [table, foreignKey, id]);
 
   const send = async () => {
     const body = draft.trim();
     if (!body || !session || sending || disabled) return;
     setSending(true);
     setDraft('');
-    const { error } = await supabase.from('messages').insert({
-      conversation_id: conversationId,
-      sender_id: session.user.id,
-      body,
-    });
+    const { error } = await supabase
+      .from(table)
+      .insert({ [foreignKey]: id, sender_id: session.user.id, body });
     if (error) setDraft(body);
     setSending(false);
   };

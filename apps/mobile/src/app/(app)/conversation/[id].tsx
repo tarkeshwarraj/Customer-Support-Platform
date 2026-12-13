@@ -54,9 +54,12 @@ export default function ConversationScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ChatRoom
-        conversationId={conversation.id}
+        table="messages"
+        foreignKey="conversation_id"
+        id={conversation.id}
         disabled={claimedByOther}
         disabledMessage="Another staff member is handling this conversation."
+        markRead={() => supabase.rpc('mark_conversation_read', { p_conversation: conversation.id })}
         header={
           <View style={styles.header}>
             <View style={styles.headerTop}>

@@ -26,7 +26,13 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 
 type QueueRow = {
   id: number;
-  kind: 'new_message' | 'broadcast' | 'conversation_assigned';
+  kind:
+    | 'new_message'
+    | 'broadcast'
+    | 'conversation_assigned'
+    | 'dm_message'
+    | 'friend_request'
+    | 'friend_accepted';
   payload: {
     message_id?: string;
     conversation_id?: string;
@@ -37,6 +43,14 @@ type QueueRow = {
     broadcast_id?: string;
     title?: string;
     body?: string;
+    thread_id?: string;
+    recipient_id?: string;
+    sender_name?: string;
+    request_id?: string;
+    requester_id?: string;
+    requester_name?: string;
+    accepter_id?: string;
+    accepter_name?: string;
   };
   attempts: number;
 };
@@ -183,6 +197,72 @@ async function handleBroadcast(row: QueueRow): Promise<ExpoMessage[]> {
   }));
 }
 
+/** Pushes a single notification to every device of one user. */
+async function pushToUser(
+  userId: string | undefined,
+  title: string,
+  body: string,
+  channelId: 'messages' | 'announcements',
+  data: Record<string, unknown>,
+): Promise<ExpoMessage[]> {
+  if (!userId) return [];
+
+  const { data: tokens } = await supabase
+    .from('push_tokens')
+    .select('expo_token')
+    .eq('user_id', userId);
+
+  if (!tokens?.length) return [];
+
+  return tokens.map((token) => ({
+    to: token.expo_token,
+    title,
+    body,
+    sound: 'default',
+    channelId,
+    data,
+  }));
+}
+
+async function handleDmMessage(row: QueueRow): Promise<ExpoMessage[]> {
+  const { recipient_id: recipientId, thread_id: threadId, sender_name: senderName } = row.payload;
+  if (!recipientId || !threadId) return [];
+
+  return pushToUser(
+    recipientId,
+    senderName ?? 'New message',
+    row.payload.preview || 'New message',
+    'messages',
+    { threadId },
+  );
+}
+
+async function handleFriendRequest(row: QueueRow): Promise<ExpoMessage[]> {
+  const { recipient_id: recipientId, requester_name: requesterName } = row.payload;
+  if (!recipientId) return [];
+
+  return pushToUser(
+    recipientId,
+    'New friend request',
+    `${requesterName ?? 'Someone'} sent you a friend request`,
+    'announcements',
+    { friendRequests: true },
+  );
+}
+
+async function handleFriendAccepted(row: QueueRow): Promise<ExpoMessage[]> {
+  const { recipient_id: recipientId, accepter_name: accepterName, thread_id: threadId } = row.payload;
+  if (!recipientId) return [];
+
+  return pushToUser(
+    recipientId,
+    'Friend request accepted',
+    `${accepterName ?? 'Your new friend'} accepted your friend request`,
+    'announcements',
+    threadId ? { threadId } : {},
+  );
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!isAuthorized(req)) return json({ error: 'Unauthorized' }, 401);
@@ -208,6 +288,12 @@ Deno.serve(async (req) => {
         ? await handleNewMessage(row)
         : row.kind === 'broadcast'
         ? await handleBroadcast(row)
+        : row.kind === 'dm_message'
+        ? await handleDmMessage(row)
+        : row.kind === 'friend_request'
+        ? await handleFriendRequest(row)
+        : row.kind === 'friend_accepted'
+        ? await handleFriendAccepted(row)
         : [];
       if (messages.length > 0) {
         await sendExpoPush(messages);

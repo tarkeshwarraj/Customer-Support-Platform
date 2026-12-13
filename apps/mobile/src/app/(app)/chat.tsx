@@ -32,9 +32,12 @@ export default function ClientChatScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ChatRoom
-        conversationId={conversation.id}
+        table="messages"
+        foreignKey="conversation_id"
+        id={conversation.id}
         disabled={Boolean(profile?.blocked_at)}
         disabledMessage="Your account is blocked. Contact support."
+        markRead={() => supabase.rpc('mark_conversation_read', { p_conversation: conversation.id })}
         header={
           <View style={styles.header}>
             <Text style={styles.title}>Support</Text>

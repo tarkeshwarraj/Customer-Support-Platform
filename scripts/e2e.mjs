@@ -265,6 +265,123 @@ async function main() {
   const { data: clientBBroadcasts } = await teamBClientSession.from('broadcasts').select('title');
   check('client does not see the other team broadcast', (clientBBroadcasts ?? []).length === 1);
 
+  section('Client messenger');
+  const { data: updatedProfile, error: profileUpdateError } = await teamAClientSession
+    .from('profiles')
+    .update({ username: 'e2e_client_a', phone: '+91 90000 11111', bio: 'E2E client' })
+    .eq('id', teamAClient.id)
+    .select('id, username, phone, full_name')
+    .single();
+  check(
+    'client can edit their profile (username, phone, bio)',
+    !profileUpdateError && updatedProfile?.username === 'e2e_client_a',
+    profileUpdateError?.message,
+  );
+
+  const { data: nameSearch } = await teamBClientSession.rpc('search_people', {
+    p_query: updatedProfile?.full_name ?? 'E2E Client',
+  });
+  check(
+    'search finds a client by name',
+    (nameSearch ?? []).some((person) => person.user_id === teamAClient.id),
+  );
+
+  const { data: emailSearch } = await teamBClientSession.rpc('search_people', {
+    p_query: teamAClient.email,
+  });
+  check(
+    'search finds a client by exact email',
+    (emailSearch ?? []).some((person) => person.user_id === teamAClient.id),
+  );
+
+  const { data: handleSearch } = await teamBClientSession.rpc('search_people', {
+    p_query: 'e2e_client_a',
+  });
+  check(
+    'search finds a client by username',
+    (handleSearch ?? []).some((person) => person.user_id === teamAClient.id),
+  );
+
+  const { data: phoneSearch } = await teamBClientSession.rpc('search_people', {
+    p_query: '11111',
+  });
+  check(
+    'search finds a client by phone digits',
+    (phoneSearch ?? []).some((person) => person.user_id === teamAClient.id),
+  );
+
+  const { data: suggestions } = await teamBClientSession.rpc('suggested_people');
+  check(
+    'suggested people include other clients',
+    (suggestions ?? []).some((person) => person.user_id === teamAClient.id),
+  );
+
+  const { data: requestId, error: requestError } = await teamBClientSession.rpc(
+    'send_friend_request',
+    { p_target: teamAClient.id },
+  );
+  check('client can send a friend request', !requestError && Boolean(requestId), requestError?.message);
+
+  const { error: duplicateError } = await teamBClientSession.rpc('send_friend_request', {
+    p_target: teamAClient.id,
+  });
+  check('duplicate friend requests are rejected', Boolean(duplicateError));
+
+  const { data: incoming } = await teamAClientSession.rpc('list_friend_requests');
+  check(
+    'the addressee sees the incoming request',
+    (incoming ?? []).some(
+      (request) => request.request_id === requestId && request.direction === 'incoming',
+    ),
+  );
+
+  const { data: threadId, error: acceptError } = await teamAClientSession.rpc(
+    'respond_friend_request',
+    { p_request: requestId, p_accept: true },
+  );
+  check('accepting creates a DM thread', !acceptError && typeof threadId === 'string', acceptError?.message);
+
+  const { error: dmError } = await teamAClientSession.from('dm_messages').insert({
+    thread_id: threadId,
+    sender_id: teamAClient.id,
+    body: 'Hey, how are you?',
+  });
+  check('friends can send direct messages', !dmError, dmError?.message);
+
+  const { data: teamBThreads } = await teamBClientSession.rpc('list_dm_threads');
+  const teamBThread = (teamBThreads ?? []).find((thread) => thread.thread_id === threadId);
+  check(
+    'the recipient sees the DM with one unread',
+    teamBThread?.unread_count === 1 && teamBThread?.last_message === 'Hey, how are you?',
+  );
+
+  const { data: staffDmView } = await staffASession
+    .from('dm_messages')
+    .select('id')
+    .eq('thread_id', threadId);
+  check('staff cannot read client DMs', (staffDmView ?? []).length === 0);
+
+  await teamBClientSession.rpc('mark_dm_read', { p_thread: threadId });
+  const { data: afterRead } = await teamBClientSession.rpc('list_dm_threads');
+  check(
+    'opening a DM clears the unread count',
+    (afterRead ?? []).find((thread) => thread.thread_id === threadId)?.unread_count === 0,
+  );
+
+  const { error: nonFriendDmError } = await staffASession.rpc('get_or_create_dm_thread', {
+    p_other: teamBClient.id,
+  });
+  check('non-friends cannot open a DM', Boolean(nonFriendDmError));
+
+  const { data: messengerQueue } = await admin
+    .from('notification_queue')
+    .select('kind')
+    .in('kind', ['friend_request', 'friend_accepted', 'dm_message']);
+  check(
+    'messenger events are queued for push',
+    new Set((messengerQueue ?? []).map((row) => row.kind)).size === 3,
+  );
+
   section('Push worker');
   const pendingBefore = await admin
     .from('notification_queue')

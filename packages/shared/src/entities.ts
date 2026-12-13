@@ -13,6 +13,8 @@ export interface ProfileRow {
   full_name: string | null;
   email: string | null;
   phone: string | null;
+  username: string | null;
+  bio: string | null;
   avatar_url: string | null;
   manager_id: string | null;
   is_active: boolean;
@@ -83,4 +85,59 @@ export interface AuditLogRow {
   target_id: string | null;
   meta: Record<string, unknown>;
   created_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// Client messenger
+// ---------------------------------------------------------------------------
+export type PeopleRelation = 'friend' | 'outgoing' | 'incoming' | 'none';
+
+export interface PersonRow {
+  user_id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  relation: PeopleRelation;
+  request_id: string | null;
+  is_new: boolean;
+}
+
+export interface FriendRow {
+  user_id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  thread_id: string | null;
+  last_message_at: string | null;
+}
+
+export interface FriendRequestRow {
+  request_id: string;
+  direction: 'incoming' | 'outgoing';
+  user_id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  created_at: string;
+}
+
+export interface DmThreadRow {
+  thread_id: string;
+  user_id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  last_message: string | null;
+  last_message_at: string;
+  unread_count: number;
+}
+
+export interface DmMessageRow {
+  id: string;
+  thread_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
 }
