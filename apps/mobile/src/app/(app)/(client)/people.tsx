@@ -122,6 +122,13 @@ export default function PeopleScreen() {
     else openThread(data as string);
   };
 
+  const refreshResults = async () => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    const { data } = await supabase.rpc('search_people', { p_query: q });
+    setResults((data ?? []) as PersonRow[]);
+  };
+
   const addFriend = async (person: PersonRow) => {
     setBusy(`person:${person.user_id}`);
     const { error: rpcError } = await supabase.rpc('send_friend_request', {
@@ -132,10 +139,7 @@ export default function PeopleScreen() {
     else {
       setError(null);
       await load();
-      if (results) {
-        const { data } = await supabase.rpc('search_people', { p_query: query.trim() });
-        setResults((data ?? []) as PersonRow[]);
-      }
+      await refreshResults();
     }
   };
 
@@ -150,10 +154,7 @@ export default function PeopleScreen() {
     else {
       setError(null);
       await load();
-      if (results) {
-        const { data } = await supabase.rpc('search_people', { p_query: query.trim() });
-        setResults((data ?? []) as PersonRow[]);
-      }
+      await refreshResults();
     }
   };
 
@@ -168,6 +169,7 @@ export default function PeopleScreen() {
     else {
       setError(null);
       await load();
+      await refreshResults();
       if (accept) openThread(data as string | null);
     }
   };

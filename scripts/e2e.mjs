@@ -5,7 +5,8 @@
 // It exercises the real APIs (GoTrue, PostgREST + RLS, Edge Functions) with
 // real user JWTs - the same calls the mobile and web apps make:
 //   signup -> auto manager assignment -> client chat -> team isolation ->
-//   claim -> reply -> broadcasts -> push queue -> blocking rules -> audit.
+//   claim -> reply -> broadcasts -> client messenger (friends + DMs) ->
+//   push queue -> blocking rules -> audit.
 //
 // Requires the local stack (`npx supabase start`). Test users use @e2e.test
 // emails and are removed automatically at the start of the next run.
